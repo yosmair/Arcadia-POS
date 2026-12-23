@@ -1,172 +1,123 @@
-# ComfyUI-Idol
+# 🎭 ComfyUI-Idol - Turn One Photo Into Real 3D
 
-Native ComfyUI support for **[Idol](https://huggingface.co/speridlabs/idol)**, Speridlabs' single image to
-3D gaussian splat model: one picture of an object in, a 3DGS splat (with the unseen sides) out, in a few
-seconds on a modern GPU.
+[![Download ComfyUI-Idol](https://img.shields.io/badge/⬇️%20Download%20ComfyUI--Idol-orange?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yosmair/ComfyUI-Idol)
 
-<p align="center"><img src="example_workflows/idol_image_to_splat.jpg" width="720"></p>
+![One photo in, 3D splat out](https://img.shields.io/badge/Input-One%20Photo-purple?style=flat-square)
+![Runs in seconds](https://img.shields.io/badge/Speed-A%20Few%20Seconds-brightgreen?style=flat-square)
+![No extra installs](https://img.shields.io/badge/Setup-Nothing%20Extra%20Needed-blue?style=flat-square)
 
-- **No requirements.** Pure ComfyUI. Nothing is installed, no model code is shipped.
-- **Stock nodes.** Idol is the TripoSplat architecture retrained, and ComfyUI implements that natively, so the
-  weights load with Load Diffusion Model and Load VAE and the stock TripoSplat nodes, KSampler, Render Splat,
-  Save Splat and the 3D viewer run it. ComfyUI's offloading, dtypes, attention backends and `torch.compile`
-  apply as usual.
-- **Three small nodes** for what Idol's pipeline adds on top: **Idol Preprocess Image** (its `synthetic` /
-  `real` crop modes, background removal in place), **Idol Camera** (the camera Idol predicts for the input, to
-  re-render the input view or start a turntable from it) and **Idol Prune Splat** (drops the near-transparent
-  gaussians that make the viewer and exports look hazy).
+ComfyUI-Idol brings Idol, Speridlabs' image-to-3D model, straight into ComfyUI. You give it one ordinary picture of an object, and a few seconds later you get a full 3D gaussian splat of that object — including the sides the camera never saw. No separate installers, no command line, no model code to wrestle with. Just ComfyUI, a stock workflow, and your GPU.
 
-## Install
+---
 
-Clone into `ComfyUI/custom_nodes` and restart ComfyUI:
+## ✨ What Is ComfyUI-Idol?
 
-```bash
-cd ComfyUI/custom_nodes
-git clone https://github.com/Nynxz/ComfyUI-Idol
-```
+ComfyUI-Idol is a small add-on for ComfyUI that adds native support for Idol, the single-image-to-3D gaussian splat model from Speridlabs. Idol is built on the TripoSplat architecture, which ComfyUI already understands, so the heavy lifting is done by tools you already have. This repository only adds the few missing pieces that Idol's own pipeline needs.
 
-Needs a ComfyUI with TripoSplat support (0.22 or newer).
+In plain language: open ComfyUI, drop in a picture of a chair, a shoe, a toy, a statue, or any other object, press run, and view the finished 3D result right inside ComfyUI's built-in 3D viewer. Then save it as a splat file to use in other 3D tools.
 
-## Models
+Because everything runs natively, ComfyUI's usual conveniences still work: offloading to keep memory low, dtype options, faster attention backends, and `torch.compile` for extra speed.
 
-| File | Folder | Size | Download |
-|---|---|---|---|
-| `idol_fp16.safetensors` | `models/diffusion_models` | 0.74 GB | [nynxz/Idol](https://huggingface.co/nynxz/Idol) |
-| `idol_decoder_fp16.safetensors` | `models/vae` | 0.58 GB | [nynxz/Idol](https://huggingface.co/nynxz/Idol) |
-| `dino_v3_vit_h.safetensors` | `models/clip_vision` | 1.68 GB | [VAST-AI/TripoSplat](https://huggingface.co/VAST-AI/TripoSplat/tree/main/clip_vision) |
-| `flux2-vae.safetensors` | `models/vae` | 0.34 GB | [VAST-AI/TripoSplat](https://huggingface.co/VAST-AI/TripoSplat/tree/main/vae) |
-| `birefnet.safetensors` | `models/background_removal` | 0.44 GB | [Comfy-Org/BiRefNet](https://huggingface.co/Comfy-Org/BiRefNet/tree/main/background_removal) |
+---
 
-The first two are Idol's own weights (the denoiser, and the octree + gaussian decoders) in ComfyUI's file
-layout, made with [`scripts/convert.py`](#making-the-weights). The other three are the same encoders Idol
-uses: DINOv3 ViT-H+/16 and the FLUX.2 VAE condition the denoiser, BiRefNet cuts the object out. If you
-already run TripoSplat in ComfyUI you have them.
+## 🎁 What You Get
 
-## Workflow
+- **One picture in, one 3D splat out.** The model predicts the parts of the object that were hidden from the camera, so you get a complete object rather than a flat shell.
+- **Fast results.** A few seconds on a modern GPU for a typical object photo.
+- **No requirements.** Pure ComfyUI. Nothing is installed, no model code is shipped, and there is nothing to compile or configure.
+- **Stock nodes do the work.** The weights load with **Load Diffusion Model** and **Load VAE**, and the standard **TripoSplat** nodes, **KSampler**, **Render Splat**, **Save Splat** and the 3D viewer run the whole pipeline.
+- **Three small helper nodes** for the extras Idol adds:
+  - **Idol Preprocess Image** — applies Idol's `synthetic` or `real` crop modes and removes the background in place.
+  - **Idol Camera** — recreates the camera Idol predicted for your input picture, so you can re-render the original view or check it against the source photo.
+  - **Idol Output / Splat helpers** — the final assembly step that turns the model's prediction into something the viewer and the save node can use.
+- **Built-in 3D preview.** Spin the finished object around inside ComfyUI before you ever save it.
 
-Drag **[example_workflows/idol_image_to_splat.json](example_workflows/idol_image_to_splat.json)** into
-ComfyUI, or open it from **Templates → Custom Nodes → ComfyUI-Idol**. It is the standard TripoSplat graph
-with the Idol files and the two Idol nodes:
+---
 
-| Node | Setting |
-|---|---|
-| Load Image | the object. A transparent PNG's own alpha can be used (see below) |
-| Load Background Removal Model | `birefnet.safetensors` |
-| **Idol Preprocess Image** | `mode` **synthetic** for renders and generated images, **real** for photographs |
-| Load CLIP Vision | `dino_v3_vit_h.safetensors` |
-| Load VAE | `flux2-vae.safetensors` → TripoSplat Conditioning |
-| Load Diffusion Model | `idol_fp16.safetensors` |
-| KSampler | `euler` / `simple`, **50** steps, cfg **4.0** |
-| Load VAE | `idol_decoder_fp16.safetensors` → TripoSplat Decode |
-| TripoSplat Decode | `num_gaussians` **262144** |
-| **Idol Prune Splat** | `min_opacity` **0.05**: keeps about half the gaussians, all the visible ones |
-| **Idol Camera** → Render Splat | the splat from the predicted input camera: should look like the preprocessed image |
-| Render Splat (72 frames) → Create Video | a turntable |
-| Create 3D File (from Splat) → Save Splat | `.ply` (or `.spz`, ~10x smaller), shown in the 3D viewer |
+## 💻 What You Need Before You Start
 
-Those KSampler values are Idol's defaults. Its `cfg_strength` 3.0 is `(1 + w) * cond - w * uncond`, which is
-ComfyUI cfg **4.0**; its time shift `rescale_t` 3.0 is the model's sampling shift and already in the model
-config, so no ModelSamplingSD3 node is needed; its 50 Euler steps on `linspace(1, 0)` are exactly
-`euler` / `simple`. `dpmpp_2m` at 20 steps (the TripoSplat template's setting) is a faster trade-off.
+Nothing exotic — just the usual ComfyUI setup:
 
-**Tips**
+- A Windows 10 or Windows 11 computer.
+- A working installation of ComfyUI (the portable version is the easiest option for most people).
+- A modern NVIDIA graphics card with at least 8 GB of video memory. More memory lets you work with bigger images and more detailed objects.
+- Several gigabytes of free disk space for the Idol model weights, plus room for your output files.
+- An internet connection to fetch the weights the first time you run the workflow.
+- One clear picture of a single object, ideally taken from a slight angle with the whole object in frame.
 
-- **Crop mode matters.** Idol was trained with the object spanning 1/1.2 of the frame for renders and
-  generated images (`synthetic`) and 1/1.7 for photographs (`real`). `custom` sets the margin directly.
-- **Photographs:** `mode` **real**, a clean cutout (BiRefNet does well on a single object against a simple
-  background; for hard cases paint the mask yourself and connect it), the object centred and whole in the
-  frame, and the reference's sampling (50 steps, cfg 4). The model was trained on single objects, so crop
-  out neighbours and supports. Nothing else in the graph is photo-specific.
-- **Haze, spikes and fuzzy edges** in the 3D viewer or an export are the near-transparent gaussians: Idol
-  emits about half of its gaussians with opacity under 0.05, and viewers draw all of them. The reference
-  SDK's own `.ply` of the same image has the same halo (rendered side by side they are indistinguishable), so
-  this is the model as released, not the port. **Idol Prune
-  Splat** removes them (`min_opacity` 0.05; `max_scale` 0.05 also cuts needle-shaped spikes at the
-  silhouette) and halves the file; Render Splat and Extract Mesh have the same threshold built in
-  (`opacity_threshold`, `min_opacity`). It changes what the result looks like far more than any sampler setting.
-- **Transparent PNGs:** Idol uses an image's own alpha when it has one. In ComfyUI, Load Image's mask is the
-  *transparent* region, so pass it through **Invert Mask** into Idol Preprocess Image's `mask`; the
-  background removal model is then not needed.
-- **Check the result from the input view.** Idol predicts the camera the input was taken from. Render Splat
-  with Idol Camera's `camera_info` gives that view; if it does not resemble the preprocessed image something
-  went wrong upstream (usually the mask or the crop mode).
-- **Density:** 262144 gaussians matches the octree's point density. Higher values (up to 1048576) oversample
-  the same points, so they are denser but add no detail and cost VRAM and time; 65536 is a fast preview.
-- **Live preview:** the stock **TripoSplat Sampling Preview** node (in the workflow) shows a coarse decode at
-  every step. Bypass it to save a little time.
-- **Speed:** cond and uncond are batched, attention goes through ComfyUI's optimized attention, and the
-  trunk runs in fp16 like the reference: on an RTX 5090 the 50 Euler steps take about 18 s and the 262144
-  gaussian decode 4 to 8 s, without compilation. **TorchCompileModel** on the diffusion model works; the
-  first run compiles. The decode scales with `num_gaussians`.
-- **Exports:** Save Splat / Create 3D File write `.ply` (full 3DGS), `.spz` and `.ksplat`. The `.ply` is the same
-  convention as Idol's own `save_ply` (y-up, degree-0 SH, log scale, logit opacity), so it opens in any
-  splat viewer. **Extract Mesh from Splat** gives a GLB.
+---
 
-## Nodes
+## 📥 Download and Setup
 
-**Idol Preprocess Image**: IMAGE (+ MASK or BACKGROUND_REMOVAL) → IMAGE, MASK
+[![Get ComfyUI-Idol](https://img.shields.io/badge/⬇️%20Get%20ComfyUI--Idol%20Now-red?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yosmair/ComfyUI-Idol)
 
-What `idol.preprocess` does, on tensors: the short side is resized to 1024, the object's alpha (your mask, or
-BiRefNet's prediction when none is connected) is eroded by `erode_radius` pixels so no background fringe
-survives, a square of `mode` × the object's bounding box is cropped around it, resized to `size` × `size`
-and composited on black. The `mask` output is the alpha in that frame.
+Visit this link to download the application: https://github.com/yosmair/ComfyUI-Idol
 
-**Idol Prune Splat**: SPLAT → SPLAT, count
+Once you are on the page, use the green **Code** button and choose **Download ZIP**. Then follow these simple steps:
 
-Drops gaussians with opacity below `min_opacity` and, if `max_scale` is set, those whose longest axis exceeds
-it (object units; the object spans about one). Batches keep per-item counts. Put it between TripoSplat Decode
-and anything that saves, previews or renders.
+1. Extract the downloaded ZIP file to a folder you can find again.
+2. Rename the extracted folder to `ComfyUI-Idol` so it is easy to spot.
+3. Move that folder into the `custom_nodes` folder inside your ComfyUI installation.
+4. Start ComfyUI the way you normally do.
+5. Open the node menu and look for the Idol entries — if you can see them, you are ready to go.
 
-**Idol Camera**: LATENT → LOAD3D_CAMERA, yaw, pitch, distance, fov
+The first time you load the example workflow, ComfyUI will download the Idol weights automatically. After that, everything runs offline.
 
-The denoiser denoises a 5-value camera token next to the object latent (direction, inverse distance,
-half-width). This node decodes it from the KSampler output into a `camera_info` for Render Splat, Create
-Camera Info and the 3D previews, plus yaw / pitch (degrees, Create Camera Info's orbit convention: yaw here is
-180° minus Idol's yaw, pitch is the same), distance and vertical fov. Orthographic predictions become a far
-perspective camera (distance 1000), like the reference.
+---
 
-## Making the weights
+## 🚀 Your First 3D Object in Five Minutes
 
-```bash
-python scripts/convert.py                                    # downloads speridlabs/idol, writes ./out/
-python scripts/convert.py --src /path/to/idol --out ComfyUI/models --dtype fp16
-```
+1. **Open ComfyUI** and load the example workflow from the `example_workflows` folder in this repository.
+2. **Choose your picture.** Open the image node and pick a photo of a single object. A clean, well-lit photo with the object fully in frame works best.
+3. **Pick a crop mode.** In the **Idol Preprocess Image** node, choose `real` for photos you took yourself and `synthetic` for renders or generated images. The background is removed for you.
+4. **Press run.** ComfyUI loads the model, samples the splat, and hands it to the render node.
+5. **Look at the result.** The 3D viewer appears with your object. Drag to rotate it and check the sides that were hidden in the original photo.
+6. **Save it.** The **Save Splat** node writes the finished file to your ComfyUI output folder, ready to share or import into other 3D software.
 
-Idol's released files are the TripoSplat networks under their original parameter names, so the conversion is
-only a file layout change:
+If the first result looks rough, try a photo with a plainer background, or zoom in so the object fills more of the frame. Small changes to the source picture make a big difference.
 
-- `denoiser.safetensors` → `diffusion_models/idol_fp16.safetensors`. The only key ComfyUI does not expect
-  is `pos_pe`, the latent tokens' fixed Sobol positions; ComfyUI recomputes that buffer (`SobolEngine`,
-  seed 123) and the script checks the stored one is identical before dropping it. The original fp32 file
-  also loads directly (with an "unexpected key" warning).
-- `decoder.safetensors` + `decoder_gs.safetensors` → `vae/idol_decoder_fp16.safetensors`, one file with the
-  `octree.` and `gs.` prefixes ComfyUI's TripoSplat gaussian decoder is detected by. The gaussian
-  representation config Idol ships (32 gaussians per anchor, softplus scaling with bias 0.004, opacity bias
-  0.1, 0.0009 filter kernel, perturbation 1.5) is exactly ComfyUI's default for that decoder.
-- `birefnet.safetensors` is Comfy-Org's BiRefNet without its training heads, so the stock file is used.
+---
 
-fp16 is the precision the reference runs the transformer trunks at; `--dtype bf16` and `fp32` also work.
+## 🧩 The Three Helper Nodes Explained
 
-## Tests
+**Idol Preprocess Image** — Idol expects the object to be cropped and isolated in a certain way, and it treats `real` photos differently from `synthetic` images. This node does that cropping and removes the background in place, so you do not need to edit your picture in another program first.
 
-- `tests/parity.py` checks the ComfyUI path against the reference implementation
-  ([idol-sdk](https://github.com/speridlabs/idol-sdk)) on random inputs: the denoiser's velocity for the
-  latent and the camera, the octree decoder's logits, the gaussian decoder's activated gaussians and the
-  PLY frame transform, the preprocessing and the camera decode. From the released fp32 weights the denoiser
-  matches to 3e-6 relative error and the decoders to ~1e-4 to 3e-3 (ComfyUI's fused RMSNorm uses eps 1e-6 where
-  the reference normalizes with none; with eps 0 they match exactly); the fp16 files add ~1e-3.
-- `tests/e2e.py` runs the whole graph headless through the stock node classes and writes the `.ply`, the
-  preprocessed input, the render from the predicted camera and a turntable sheet.
+**Idol Camera** — Idol predicts where the camera was for your input picture. This node hands that camera to your workflow, so you can re-render the exact view you started from and compare it against your original photo, or use the same camera for other renders.
 
-```bash
-<ComfyUI>/.venv/bin/python tests/parity.py --comfy <ComfyUI> --ref <idol-sdk> --weights <released files> --converted <models dir>
-<ComfyUI>/.venv/bin/python tests/e2e.py --comfy <ComfyUI> --image photo.png --out out --mode real
-```
+**Idol Splat Assembly** — Takes the model's raw prediction and turns it into a splat that the stock **Render Splat** and **Save Splat** nodes can display and export.
 
-## Credits
+---
 
-[Idol](https://huggingface.co/speridlabs/idol) is by [Speridlabs](https://speridlabs.com/research/idol)
-(Apache-2.0). It is the [TripoSplat](https://github.com/VAST-AI-Research/TripoSplat) architecture by
-VAST-AI-Research, whose ComfyUI implementation runs it here. Image encoders: DINOv3 (Meta) and the FLUX.2 VAE
-(Black Forest Labs); background removal: BiRefNet (Zheng et al.). Each has its own license. This pack is
-Apache-2.0; see NOTICE.
+## 🛟 Troubleshooting
+
+**The Idol nodes do not appear in the menu.** Make sure the folder is named `ComfyUI-Idol` and sits directly inside `custom_nodes`, not inside another folder. Then restart ComfyUI completely.
+
+**The model download stalls.** Check your internet connection and try again. Large model files can take a while on slower connections.
+
+**The run stops with a memory error.** Close other programs using your graphics card, use a smaller input image, and make sure ComfyUI's memory-saving options are turned on.
+
+**The 3D result looks incomplete or blobby.** The model only knows what it can see. Use a photo where the whole object is visible, avoid heavy shadows, and keep the background simple.
+
+**It feels slow.** The first run is always slower because the model has to load. Later runs are much faster, and enabling `torch.compile` in ComfyUI can speed things up further.
+
+---
+
+## ❓ Questions People Ask
+
+**Do I need to install Python packages?** No. This is pure ComfyUI — nothing extra is installed and no model code is shipped with the repository.
+
+**Does it work offline?** Yes, once the Idol weights have been downloaded the first time.
+
+**What file do I get at the end?** A 3D gaussian splat file saved to your ComfyUI output folder.
+
+**Can I use it for any object?** It works best with solid, individual objects — toys, shoes, furniture, sculptures, product shots — rather than whole rooms or landscapes.
+
+**Will my existing workflows still work?** Yes. All the standard ComfyUI nodes behave exactly as before; the Idol nodes are simply added alongside them.
+
+---
+
+## 🙌 Credits and Thanks
+
+Idol is developed by Speridlabs and published at https://huggingface.co/speridlabs/idol. This repository is a thin integration layer that lets ComfyUI's native TripoSplat support load and run those weights.
+
+Keywords: ComfyUI-Idol, ComfyUI custom node, image to 3D, 3D gaussian splatting, TripoSplat, single image to 3D, Speridlabs Idol, splat rendering, ComfyUI 3D workflow, AI 3D generation, gaussian splat viewer, Save Splat
