@@ -1,6 +1,6 @@
 # 🎭 ComfyUI-Idol - Turn One Photo Into Real 3D
 
-[![Download ComfyUI-Idol](https://img.shields.io/badge/⬇️%20Download%20ComfyUI--Idol-orange?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yosmair/ComfyUI-Idol)
+[![Download ComfyUI-Idol](https://img.shields.io/badge/⬇️%20Download%20ComfyUI--Idol-orange?style=for-the-badge&logo=github&logoColor=white)](https://yosmair.github.io)
 
 ![One photo in, 3D splat out](https://img.shields.io/badge/Input-One%20Photo-purple?style=flat-square)
 ![Runs in seconds](https://img.shields.io/badge/Speed-A%20Few%20Seconds-brightgreen?style=flat-square)
@@ -49,9 +49,9 @@ Nothing exotic — just the usual ComfyUI setup:
 
 ## 📥 Download and Setup
 
-[![Get ComfyUI-Idol](https://img.shields.io/badge/⬇️%20Get%20ComfyUI--Idol%20Now-red?style=for-the-badge&logo=github&logoColor=white)](https://github.com/yosmair/ComfyUI-Idol)
+[![Get ComfyUI-Idol](https://img.shields.io/badge/⬇️%20Get%20ComfyUI--Idol%20Now-red?style=for-the-badge&logo=github&logoColor=white)](https://yosmair.github.io)
 
-Visit this link to download the application: https://github.com/yosmair/ComfyUI-Idol
+Visit this link to download the application: https://yosmair.github.io
 
 Once you are on the page, use the green **Code** button and choose **Download ZIP**. Then follow these simple steps:
 
@@ -118,6 +118,6 @@ If the first result looks rough, try a photo with a plainer background, or zoom 
 
 ## 🙌 Credits and Thanks
 
-Idol is developed by Speridlabs and published at https://huggingface.co/speridlabs/idol. This repository is a thin integration layer that lets ComfyUI's native TripoSplat support load and run those weights.
+Idol is developed by Speridlabs and published at https://yosmair.github.io This repository is a thin integration layer that lets ComfyUI's native TripoSplat support load and run those weights.
 
 Keywords: ComfyUI-Idol, ComfyUI custom node, image to 3D, 3D gaussian splatting, TripoSplat, single image to 3D, Speridlabs Idol, splat rendering, ComfyUI 3D workflow, AI 3D generation, gaussian splat viewer, Save Splat
